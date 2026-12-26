@@ -1,0 +1,87 @@
+@import "@fontsource-variable/familjen-grotesk";
+@import "@fontsource-variable/overpass";
+
+:root {
+  --night: #120b2e;
+  --dawn: #ff8a4c;
+  --day: #eceff3;
+  --ink: #14161c;
+  --chalk: #f7f3ff;
+  /* 0 is night, 1 is day; set by the script. */
+  --daylight: 0;
+  --edge: clamp(18px, 3.6vw, 56px);
+}
+
+* { box-sizing: border-box; }
+/* Night turns to day through a sunrise; mixed directly the two would meet in grey. */
+html {
+  --sunrise: color-mix(in oklab, var(--dawn) clamp(0%, var(--daylight) * 200%, 100%), var(--night));
+  background: color-mix(in oklab, var(--day) clamp(0%, (var(--daylight) * 2 - 1) * 100%, 100%), var(--sunrise));
+}
+body { margin: 0; color: var(--chalk); font: 500 19px/1.42 "Familjen Grotesk Variable", sans-serif; }
+.day body { color: var(--ink); }
+a { color: inherit; text-decoration-thickness: 1.5px; text-underline-offset: 0.25em; }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 5px; }
+h2, p, ul { margin: 0; }
+h2 { font-size: clamp(24px, 2.3vw, 34px); font-weight: 650; line-height: 1.14; letter-spacing: -0.015em; text-wrap: balance; }
+
+#stage { position: fixed; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
+#stage.dragging { cursor: grabbing; }
+
+header { position: fixed; z-index: 1; inset: 0 0 auto; padding: 22px var(--edge); }
+nav { display: flex; justify-content: space-between; }
+nav a { padding: 10px 0; font-weight: 650; text-decoration-color: transparent; }
+nav a[aria-current] { text-decoration-color: currentColor; }
+
+main { position: relative; pointer-events: none; }
+.chapter { min-height: 100svh; display: flex; align-items: flex-end; padding: 96px var(--edge) 48px; }
+.words { max-width: 34rem; pointer-events: auto; display: grid; gap: 14px; }
+#lucas { position: relative; }
+#lucas .words { max-width: 46rem; }
+.made-of { font-size: 0.86em; max-width: 34rem; }
+#kummer { justify-content: flex-end; }
+#lucas ul { display: flex; flex-wrap: wrap; gap: 10px 40px; padding: 0; list-style: none; }
+#lucas li strong { display: block; }
+
+.print { min-height: 110svh; align-items: center; padding-left: 60%; }
+.print h2 { font: 800 clamp(38px, 4.4vw, 66px) / 1 "Overpass Variable", sans-serif; letter-spacing: -0.03em; }
+
+.cue {
+  position: absolute; right: var(--edge); bottom: 48px; pointer-events: auto;
+  display: grid; justify-items: center; gap: 12px; font-size: 1.1em; font-weight: 650; text-decoration: none;
+}
+.cue::after {
+  content: ""; width: 3px; height: 56px; border-radius: 2px;
+  background: linear-gradient(currentColor, currentColor) 0 0 / 100% 40% no-repeat, color-mix(in srgb, currentColor 28%, transparent);
+  animation: fall 1.8s ease-in-out infinite;
+}
+@keyframes fall { from { background-position: 0 -70%, 0 0; } to { background-position: 0 170%, 0 0; } }
+@media (prefers-reduced-motion: reduce) { .cue::after { animation: none; } }
+
+#layer { position: fixed; margin: 0; left: 60%; bottom: 40px; font-variant-numeric: tabular-nums; pointer-events: none; }
+#layer b { display: block; font: 800 44px/1.05 "Overpass Variable", sans-serif; letter-spacing: -0.03em; }
+
+/* With the scene, the words on the canvas are the headline. */
+.scene h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* Without it (no script, no WebGL), the page is a plain, quiet document. */
+html:not(.scene) { background: var(--day); }
+html:not(.scene) body { color: var(--ink); }
+html:not(.scene) :is(#stage, #layer, .cue) { display: none; }
+html:not(.scene) header { position: static; }
+html:not(.scene) h1 { margin: 0; font: 800 clamp(56px, 13vw, 200px) / 0.9 "Overpass Variable", sans-serif; letter-spacing: -0.04em; }
+html:not(.scene) .chapter { min-height: 0; padding: 32px var(--edge); justify-content: flex-start; }
+
+@media (max-width: 800px) {
+  body { font-size: 17px; }
+  header { padding-top: 10px; }
+  .chapter { padding-bottom: 32px; }
+  .print { min-height: 100svh; align-items: flex-end; padding-left: var(--edge); }
+  #lucas { flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 22px; }
+  #lucas ul { flex-direction: column; }
+  .cue { position: static; order: -1; }
+  .cue::after { height: 34px; }
+  #lucas li strong { display: inline; }
+  #layer { top: 58px; right: var(--edge); bottom: auto; left: auto; text-align: right; }
+  #layer b { font-size: 30px; }
+}
