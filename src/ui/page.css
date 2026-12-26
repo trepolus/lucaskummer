@@ -113,7 +113,7 @@ button[aria-pressed="true"] { background: var(--chalk); border-color: var(--chal
 
 footer { background: linear-gradient(transparent, var(--night) 70px); padding: 90px var(--edge) 26px; pointer-events: auto; position: relative; }
 #line { display: block; width: 100%; height: clamp(110px, 24vw, 300px); color: #ffb000; touch-action: pan-y; }
-footer p { display: flex; justify-content: space-between; padding-top: 18px; }
+footer p { display: flex; flex-wrap: wrap; gap: 0 28px; justify-content: space-between; padding-top: 18px; }
 
 #privacy { pointer-events: auto; max-width: 42rem; margin: 0 auto; padding: 8svh var(--edge); display: grid; gap: 14px; }
 #privacy h2 { padding-top: 14px; }

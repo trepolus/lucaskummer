@@ -1,2 +1,6 @@
+# Welcome: search engines, and assistants that look something up for a person. Please do not train on this page.
 User-agent: *
+Content-Signal: search=yes, ai-input=yes, ai-train=no
 Allow: /
+
+Sitemap: https://lucaskummer.com/sitemap.xml

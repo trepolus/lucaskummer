@@ -169,6 +169,17 @@ test.describe("with the scene", () => {
     await expect(page.locator("html")).toHaveClass(/scene/);
   });
 
+  test("assistants find the note, and search engines the person", async ({ page, request }) => {
+    const hello = page.locator("footer .hello");
+    await hello.scrollIntoViewIfNeeded();
+    await expect(hello).toContainText("the unicorn does too");
+    await expect(hello.getByRole("link")).toHaveAttribute("href", "/llms.txt");
+    expect(await (await request.get("/llms.txt")).text()).toContain("# Lucas Kummer");
+    expect(await (await request.get("/sitemap.xml")).text()).toContain("<loc>https://lucaskummer.com/</loc>");
+    const data = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
+    expect(data.mainEntity.name).toBe("Lucas Kummer");
+  });
+
   test("night returns for the works", async ({ page }) => {
     await page.locator("nav").getByRole("link", { name: "Works" }).click();
     await expect(page.getByRole("heading", { name: "Rabbit warren" })).toBeInViewport();

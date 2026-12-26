@@ -2,6 +2,7 @@ import type { Plugin } from "vite";
 import { type Era, type Ring, SKILLS, stations, years } from "../src/content/cv.ts";
 import { KANA, type Kana } from "../src/content/kana.ts";
 import { LINKS, type Link } from "../src/content/links.ts";
+import { HELLO, llmsTxt, structuredData } from "../src/content/profile.ts";
 import { SPLATS } from "../src/content/splats.ts";
 import { WORKS, type Work } from "../src/content/works.ts";
 
@@ -40,11 +41,16 @@ const PARTS: Record<string, string> = {
   skills: SKILLS.map(skill).join(""),
   works: WORKS.map(work).join(""),
   kana: KANA.map(card).join(""),
+  hello: escape(HELLO),
+  profile: `<script type="application/ld+json">${JSON.stringify(structuredData()).replaceAll("<", "\\u003c")}</script>`,
 };
 
-/** Writes the typed content into index.html, so the page can be read without any script. */
+/** Writes the typed content into index.html, so the page can be read without any script, and the note for assistants beside it. */
 export const pageContent = (): Plugin => ({
   name: "page-content",
+  generateBundle() {
+    this.emitFile({ type: "asset", fileName: "llms.txt", source: llmsTxt() });
+  },
   transformIndexHtml: {
     order: "pre",
     handler: (html) =>
