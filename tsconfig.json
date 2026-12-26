@@ -17,5 +17,5 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true
   },
-  "include": ["src", "test", "build", "tools", "*.config.ts"]
+  "include": ["src", "worker", "test", "build", "tools", "*.config.ts"]
 }

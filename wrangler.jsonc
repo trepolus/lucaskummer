@@ -1,9 +1,11 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "lucaskummer",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-12-03",
   "workers_dev": false,
   "preview_urls": false,
   "routes": [{ "pattern": "lucaskummer.com", "custom_domain": true }],
-  "assets": { "directory": "./dist", "not_found_handling": "none" }
+  // Only the front page asks the Worker who is there; every file is served without it.
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/", "/live"], "not_found_handling": "none" }
 }

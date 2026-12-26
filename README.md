@@ -19,6 +19,7 @@ chapter becomes a `Journey` (turn, landing, printed, lift, stroll), and the scen
 | `src/core` | Pure functions: chapters, camera framing, months, the two-word body, depth sorting |
 | `src/scene` | three.js: splats (sorted in a worker), print, stage |
 | `src/ui` | Scrolling, dragging, styles |
+| `src/terminal`, `worker` | `curl https://lucaskummer.com` shows an overview, `/live` a short film; assistants that ask for Markdown get the note |
 | `build` | Writes the content into `index.html`, so the page reads well without script or WebGL, and the open note for AI assistants into `llms.txt` |
 
 ## Commands
