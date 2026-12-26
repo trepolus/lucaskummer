@@ -1,12 +1,14 @@
 import { ERAS, FIRST_MONTH, layersOf, RINGS } from "./content/cv.ts";
 import { SPLATS } from "./content/splats.ts";
-import { daylight, journeyAt, type Moment, MOMENTS, presence } from "./core/journey.ts";
+import { daylight, journeyAt, type Moment, MOMENTS, presence, type Stay } from "./core/journey.ts";
 import { addMonths, monthName, monthOf } from "./core/month.ts";
 import { printLayers } from "./core/print.ts";
 import { Stage } from "./scene/Stage.ts";
 import { cursorWake } from "./ui/cursorWake.ts";
 import { cvPanel } from "./ui/cvPanel.ts";
+import { footerDrawing } from "./ui/footerDrawing.ts";
 import { followScroll } from "./ui/followScroll.ts";
+import { kanaCards } from "./ui/kanaCards.ts";
 import { open } from "./ui/opening.ts";
 import { turnByDragging } from "./ui/turnByDragging.ts";
 import { xraySwitch } from "./ui/xray.ts";
@@ -36,17 +38,18 @@ const start = async (): Promise<void> => {
   root.classList.add("scene");
   stage.loadWarren("/models/warren.bin").catch((reason: unknown) => console.warn("No warren:", reason));
 
-  const measure = (): number[] => {
-    const end = root.scrollHeight - innerHeight;
-    const top: Record<Moment, number> = {
-      lucas: 0,
-      kummer: sections.kummer.offsetTop,
-      bed: sections.cv.offsetTop,
-      printed: sections.cv.offsetTop + sections.cv.offsetHeight - innerHeight,
-      works: sections.works.offsetTop,
-      end,
+  const at = (scroll: number): Stay => ({ from: scroll, to: scroll });
+  const measure = (): Stay[] => {
+    const { kummer, cv, works } = sections;
+    const stay: Record<Moment, Stay> = {
+      lucas: at(0),
+      kummer: { from: kummer.offsetTop, to: kummer.offsetTop + innerHeight * 0.6 },
+      bed: at(cv.offsetTop),
+      printed: at(cv.offsetTop + cv.offsetHeight - innerHeight),
+      works: at(works.offsetTop),
+      end: at(root.scrollHeight - innerHeight),
     };
-    return MOMENTS.map((moment) => top[moment]);
+    return MOMENTS.map((moment) => stay[moment]);
   };
   const words: [HTMLElement, Moment, Moment][] = [
     [sections.lucas, "lucas", "lucas"],
@@ -91,11 +94,14 @@ const start = async (): Promise<void> => {
       if (section.classList.contains("away")) scroll.go(MOMENTS.indexOf(from));
     });
   }
+  footerDrawing(element<HTMLCanvasElement>("#line"));
   turnByDragging(canvas, scroll);
   cursorWake(show);
   open(splats, readout, show);
   addEventListener("resize", () => stage.resize());
 };
+
+kanaCards(element(".kana"));
 
 // The page is complete without the scene, so a browser without WebGL simply keeps the plain version.
 start().catch((reason: unknown) => console.warn("Showing the plain page:", reason));

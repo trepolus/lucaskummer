@@ -6,6 +6,7 @@ const number = new Intl.NumberFormat("en-GB");
 /** A switch between the paint and the ellipsoids it is made of, with the figures behind the picture. */
 export const xraySwitch = (button: HTMLButtonElement, readout: HTMLElement, stage: Stage): { readonly off: () => void } => {
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  const hint = matchMedia("(pointer: coarse)").matches ? "Drag the letters to turn them" : "Move the mouse through the letters";
   let on = false;
   let shown = 0;
   let running = false;
@@ -26,7 +27,7 @@ export const xraySwitch = (button: HTMLButtonElement, readout: HTMLElement, stag
       if (on && (seconds - since > 0.4 || since === 0)) {
         const { splats, sortTime } = stage.facts;
         const rate = since === 0 ? "" : `\n${Math.round(count / (seconds - since))} frames per second`;
-        readout.textContent = `${number.format(splats)} splats, one in fourteen shown\nsorted back to front in ${sortTime.toFixed(1)} ms${rate}`;
+        readout.textContent = `${hint}\n${number.format(splats)} splats, one in fourteen shown\nsorted back to front in ${sortTime.toFixed(1)} ms${rate}`;
         since = seconds;
         count = 0;
       }

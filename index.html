@@ -5,6 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Lucas Kummer</title>
     <meta name="description" content="Lucas Kummer, senior backend engineer in Berlin. Makes things, builds systems." />
+    <link rel="canonical" href="https://lucaskummer.com/" />
+    <meta property="og:title" content="Lucas Kummer" />
+    <meta property="og:description" content="Makes things, builds systems." />
+    <meta property="og:url" content="https://lucaskummer.com/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://lucaskummer.com/preview.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#0d0824" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/src/ui/page.css" />
     <script type="module" src="/src/main.ts"></script>
@@ -26,7 +34,7 @@
         <div class="words">
           <h2>At night I print, scan and render things nobody asked for.</h2>
           <p class="scene-only">My name here is <span id="count"><!-- splats --></span> Gaussian splats: soft ellipsoids of paint with no surface between them. Only from the right angle do they make a word.</p>
-          <p><button id="xray" type="button" aria-pressed="false">X-ray the paint</button></p>
+          <p class="scene-only look"><button id="xray" type="button" aria-pressed="false">X-ray the paint</button> <span class="mouse">and move your mouse through it</span></p>
         </div>
         <a class="cue" href="#kummer">Scroll to turn the name</a>
       </section>
@@ -34,7 +42,7 @@
         <div class="words">
           <h2>By day I am a senior backend engineer in Berlin, between hospitals and software.</h2>
           <p>At voize I build integrations, gateways and infrastructure, so that nurses can speak instead of type. Before that I spent more than five years at Thoughtworks.</p>
-          <p><a href="#cv">See my CV, printed layer by layer</a></p>
+          <p class="ways"><a href="#cv">See my CV, printed layer by layer</a> <a href="https://www.linkedin.com/in/lucaskummer/">Find me on LinkedIn</a></p>
         </div>
       </section>
       <section id="cv" aria-label="CV">
@@ -50,13 +58,22 @@
       <section id="works">
         <div class="words">
           <h2>And at night again</h2><!-- works -->
+          <article id="japanese">
+            <h3>Learning Japanese</h3>
+            <p>Slowly, sign by sign, with a pocket guide I made for myself. These are the first ten; turn them over.</p>
+            <ul class="kana"><!-- kana --></ul>
+          </article>
           <article id="contact">
             <h3>Say hello</h3>
-            <p>If you want to talk about backends, splats or rabbits:</p>
+            <p>About backends, splats or rabbits. LinkedIn is the quickest way to reach me.</p>
             <p class="elsewhere"><!-- links --></p>
           </article>
         </div>
       </section>
+      <footer>
+        <canvas id="line" aria-hidden="true"></canvas>
+        <p>Lucas Kummer, Berlin <a href="/privacy">Privacy</a></p>
+      </footer>
     </main>
     <p id="readout" aria-hidden="true"></p>
   </body>

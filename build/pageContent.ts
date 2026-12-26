@@ -1,5 +1,6 @@
 import type { Plugin } from "vite";
 import { type Era, type Ring, SKILLS, stations, years } from "../src/content/cv.ts";
+import { KANA, type Kana } from "../src/content/kana.ts";
 import { LINKS, type Link } from "../src/content/links.ts";
 import { SPLATS } from "../src/content/splats.ts";
 import { WORKS, type Work } from "../src/content/works.ts";
@@ -9,11 +10,10 @@ const escape = (text: string): string => text.replace(/[&<>"]/g, (character) => 
 
 const link = ({ label, href }: Link): string => `<a href="${escape(href)}">${escape(label)}</a>`;
 
-const work = ({ id, name, text, aboutScene, link: more, picture }: Work): string => `
+const work = ({ id, name, text, aboutScene, picture }: Work): string => `
           <article id="${id}">
             <h3>${escape(name)}</h3>
             <p>${escape(text)}${aboutScene ? ` <span class="scene-only">${escape(aboutScene)}</span>` : ""}</p>
-            ${more ? `<p>${link(more)}</p>` : ""}
             ${picture ? `<img src="${picture.src}" alt="${escape(picture.alt)}" width="${picture.width}" height="${picture.height}" loading="lazy" />` : ""}
           </article>`;
 
@@ -30,12 +30,16 @@ const station = (entry: Era | Ring): string => {
 
 const skill = ({ name, list }: (typeof SKILLS)[number]): string => `<div><dt>${name}</dt><dd>${escape(list)}</dd></div>`;
 
+const card = ({ sign, sound }: Kana): string =>
+  `<li><button type="button" aria-pressed="false"><span lang="ja">${sign}</span><span>${sound}</span></button></li>`;
+
 const PARTS: Record<string, string> = {
   links: LINKS.map(link).join(" "),
   splats: SPLATS.toLocaleString("en-GB"),
   stations: stations().map(station).join(""),
   skills: SKILLS.map(skill).join(""),
   works: WORKS.map(work).join(""),
+  kana: KANA.map(card).join(""),
 };
 
 /** Writes the typed content into index.html, so the page can be read without any script. */

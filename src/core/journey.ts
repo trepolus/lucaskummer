@@ -18,23 +18,28 @@ export type Journey = {
 export const MOMENTS = ["lucas", "kummer", "bed", "printed", "works", "end"] as const;
 export type Moment = (typeof MOMENTS)[number];
 
+/** The scroll positions between which a moment stands still. */
+export type Stay = { readonly from: number; readonly to: number };
+
 /**
  * Turns a scroll position into chapters: 0 is the first moment, 1.5 is halfway from the second to the third.
- * `tops` are the scroll positions at which each moment is in place, in ascending order.
+ * `stays` holds one entry per moment, in ascending order.
  */
-export const chapterAt = (tops: readonly number[], scroll: number): number => {
-  const next = tops.findIndex((top) => top > scroll);
+export const chapterAt = (stays: readonly Stay[], scroll: number): number => {
+  const next = stays.findIndex(({ from }) => from > scroll);
   if (next === 0) return 0;
-  if (next === -1) return Math.max(0, tops.length - 1);
-  const from = tops[next - 1]!;
-  return next - 1 + (scroll - from) / (tops[next]! - from);
+  if (next === -1) return Math.max(0, stays.length - 1);
+  const { to } = stays[next - 1]!;
+  return next - 1 + clamp((scroll - to) / (stays[next]!.from - to), 0, 1);
 };
 
-/** The scroll position of a chapter; the way back from `chapterAt`. */
-export const scrollOf = (tops: readonly number[], chapter: number): number => {
-  const from = clamp(Math.floor(chapter), 0, tops.length - 1);
-  const to = Math.min(from + 1, tops.length - 1);
-  return mix(tops[from]!, tops[to]!, chapter - from);
+/** The first scroll position of a chapter; the way back from `chapterAt`. */
+export const scrollOf = (stays: readonly Stay[], chapter: number): number => {
+  const moment = clamp(Math.floor(chapter), 0, stays.length - 1);
+  const share = chapter - moment;
+  const { from, to } = stays[moment]!;
+  const next = stays[moment + 1];
+  return share === 0 || !next ? from : mix(to, next.from, share);
 };
 
 /** The share of the way from one moment to the next that is behind the visitor. */
@@ -55,7 +60,7 @@ export const daylight = ({ turn, lift }: Journey): number => smooth((turn - 0.55
 export const presence = (chapter: number, from: Moment, to: Moment = from): number => {
   const before = MOMENTS.indexOf(from) - chapter;
   const after = chapter - MOMENTS.indexOf(to);
-  return clamp(1.15 - Math.max(before, after, 0) * 3, 0, 1);
+  return clamp(1.3 - Math.max(before, after, 0) * 2.9, 0, 1);
 };
 
 /** Between two shapes the splats show nothing that could be read. */
@@ -71,6 +76,20 @@ const shapeless = (chapter: number): boolean => {
 export const settle = (chapter: number, direction: "forward" | "back"): number | null => {
   if (!shapeless(chapter)) return null;
   return direction === "forward" ? Math.ceil(chapter) : Math.floor(chapter);
+};
+
+/** Chapters per second: slow enough to watch one shape become the next, quicker along the print. */
+const PACE = { shapes: 0.36, print: 0.9 } as const;
+/** How much of the way is still left after one second. */
+const LAG = 0.004;
+
+/** Follows the scroll position gently. Long jumps, for example from the menu, speed up so that nobody has to wait. */
+export const travel = (shown: number, goal: number, seconds: number): number => {
+  const way = goal - shown;
+  if (Math.abs(way) < 0.0005) return goal;
+  const pace = (shapeless(shown) || shapeless(goal) ? PACE.shapes : PACE.print) * Math.max(1, Math.abs(way) * 1.6);
+  const eased = way * (1 - LAG ** seconds);
+  return shown + clamp(eased, -pace * seconds, pace * seconds);
 };
 
 /** Without motion the scene jumps from shape to shape instead of travelling. The print still follows the scroll. */

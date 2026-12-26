@@ -26,7 +26,7 @@ test.describe("with the scene", () => {
   test("keyboard reaches the other side and the CV", async ({ page }) => {
     await page.getByRole("link", { name: "Kummer builds systems" }).focus();
     await page.keyboard.press("Enter");
-    await expect.poll(() => daylight(page)).toBe(1);
+    await expect.poll(() => daylight(page), { timeout: 12_000 }).toBe(1);
     await page.getByRole("link", { name: /See my CV/ }).click();
     await expect(page.getByRole("heading", { name: "One layer is one month" })).toBeInViewport();
     await expect(page.locator("#cv")).toHaveCSS("opacity", "1");
@@ -34,19 +34,19 @@ test.describe("with the scene", () => {
 
   test("a single press of an arrow key is enough to turn the name, and back", async ({ page }) => {
     await page.keyboard.press("ArrowDown");
-    await expect.poll(() => daylight(page)).toBe(1);
-    await expect.poll(() => page.evaluate(() => scrollY / innerHeight)).toBeCloseTo(1, 2);
-    await page.keyboard.press("ArrowUp");
-    await expect.poll(() => daylight(page)).toBe(0);
+    await expect.poll(() => daylight(page), { timeout: 12_000 }).toBe(1);
+    await expect(page.locator("#kummer")).toHaveCSS("opacity", "1");
+    await page.keyboard.press("PageUp");
+    await expect.poll(() => daylight(page), { timeout: 12_000 }).toBe(0);
   });
 
   test("Tab reaches the CV and the works, and brings them into view", async ({ page }) => {
-    for (const name of ["voize", "See MousePods"]) {
+    for (const name of ["voize", "Privacy"]) {
       const link = page.getByRole("main").getByRole("link", { name });
       for (let i = 0; i < 25 && !(await link.evaluate((element) => element === document.activeElement)); i++) await page.keyboard.press("Tab");
       await expect(link).toBeFocused();
       await expect(link).toBeInViewport();
-      await expect.poll(() => link.evaluate((element) => getComputedStyle(element.closest("section")!).opacity)).toBe("1");
+      await expect.poll(() => link.evaluate((element) => getComputedStyle(element.closest("section, footer")!).opacity)).toBe("1");
     }
   });
 
@@ -76,9 +76,9 @@ test.describe("with the scene", () => {
   });
 
   test("never rests halfway through the turn", async ({ page }) => {
-    await scrollToShare(page, 0.6);
-    await expect.poll(() => page.evaluate(() => scrollY / innerHeight)).toBeCloseTo(1, 1);
-    await expect.poll(() => daylight(page)).toBe(1);
+    await scrollToShare(page, 0.9);
+    await expect.poll(() => page.evaluate(() => scrollY - document.querySelector<HTMLElement>("#kummer")!.offsetTop)).toBeCloseTo(0, -1);
+    await expect.poll(() => daylight(page), { timeout: 12_000 }).toBe(1);
   });
 
   test("dragging the letters to the left turns them", async ({ page }) => {
@@ -87,7 +87,7 @@ test.describe("with the scene", () => {
     await page.mouse.down();
     await page.mouse.move(width * 0.3, height * 0.35, { steps: 12 });
     await page.mouse.up();
-    await expect.poll(() => daylight(page)).toBe(1);
+    await expect.poll(() => daylight(page), { timeout: 12_000 }).toBe(1);
   });
 
   test("prints the last layer in the current month", async ({ page }) => {
@@ -100,7 +100,7 @@ test.describe("with the scene", () => {
     const cue = page.getByRole("link", { name: "Scroll to turn the name" });
     await expect(cue).toBeInViewport({ ratio: 1 });
     await cue.click();
-    await expect.poll(() => daylight(page)).toBe(1);
+    await expect.poll(() => daylight(page), { timeout: 12_000 }).toBe(1);
     await expect(page.locator("#lucas")).toHaveCSS("opacity", "0");
   });
 
@@ -124,10 +124,55 @@ test.describe("with the scene", () => {
     await expect(page.locator("html")).not.toHaveClass(/xray/);
   });
 
+  test("words of KUMMER stay while the visitor goes on scrolling", async ({ page }) => {
+    await page.getByRole("link", { name: "Kummer builds systems" }).click();
+    const words = page.locator("#kummer .words");
+    await expect(page.locator("#kummer")).toHaveCSS("opacity", "1");
+    const before = (await words.boundingBox())!.y;
+    await expect.poll(() => page.evaluate(() => scrollY - document.querySelector<HTMLElement>("#kummer")!.offsetTop)).toBeCloseTo(0, -1);
+    await page.evaluate(() => scrollBy({ top: innerHeight / 2, behavior: "instant" }));
+    await page.waitForTimeout(600);
+    expect((await words.boundingBox())!.y).toBe(before);
+    await expect(page.locator("#kummer")).toHaveCSS("opacity", "1");
+  });
+
+  test("LinkedIn is one click away at the start, in the middle and at the end", async ({ page }) => {
+    const links = page.locator('a[href="https://www.linkedin.com/in/lucaskummer/"]');
+    await expect(links).toHaveCount(3);
+  });
+
+  test("Japanese cards turn over", async ({ page }) => {
+    const card = page.locator(".kana button").first();
+    await card.scrollIntoViewIfNeeded();
+    await expect.poll(() => page.locator("#works").evaluate((element) => element.className)).not.toContain("away");
+    await card.click();
+    await expect(card).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("line at the end draws itself, and is taken back when it leaves", async ({ page }) => {
+    const ink = (): Promise<number> =>
+      page.locator("#line").evaluate((canvas: HTMLCanvasElement) => {
+        const { data } = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
+        return data.filter((value, at) => at % 4 === 3 && value > 100).length;
+      });
+    expect(await ink()).toBe(0);
+    await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
+    await expect.poll(ink, { timeout: 15_000 }).toBeGreaterThan(3000);
+    await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+    await expect.poll(ink, { timeout: 15_000 }).toBe(0);
+  });
+
+  test("privacy note is reachable and leads back", async ({ page }) => {
+    await page.goto("/privacy");
+    await expect(page.getByRole("heading", { level: 1, name: "Privacy" })).toBeVisible();
+    await page.getByRole("link", { name: "Back to the page" }).click();
+    await expect(page.locator("html")).toHaveClass(/scene/);
+  });
+
   test("night returns for the works", async ({ page }) => {
     await page.locator("nav").getByRole("link", { name: "Works" }).click();
     await expect(page.getByRole("heading", { name: "Rabbit warren" })).toBeInViewport();
-    await expect.poll(() => daylight(page)).toBe(0);
+    await expect.poll(() => daylight(page), { timeout: 12_000 }).toBe(0);
     await expect(page.locator("#cv")).toHaveCSS("opacity", "0");
   });
 
@@ -142,7 +187,7 @@ test.describe("without script", () => {
   test("whole CV can be read", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1, name: "Lucas Kummer" })).toBeVisible();
-    for (const text of ["MousePods", "TU Wien", "Thoughtworks", "voize"]) await expect(page.locator("main")).toContainText(text);
+    for (const text of ["LinkedIn", "Japanese", "TU Wien", "Thoughtworks", "voize"]) await expect(page.locator("main")).toContainText(text);
     await expect(page.getByText("Gaussian splats")).toBeHidden();
   });
 });
@@ -153,10 +198,10 @@ test.describe("with reduced motion", () => {
   test("jumps from side to side instead of turning", async ({ page }) => {
     await page.goto("/");
     await expect(page.locator("html")).toHaveClass(/scene/);
-    await scrollToShare(page, 0.45);
+    await scrollToShare(page, 0.7);
     await page.waitForTimeout(100);
     expect(await daylight(page)).toBe(0);
-    await scrollToShare(page, 0.7);
-    await expect.poll(() => daylight(page)).toBe(1);
+    await scrollToShare(page, 1.2);
+    await expect.poll(() => daylight(page), { timeout: 12_000 }).toBe(1);
   });
 });

@@ -1,7 +1,5 @@
-import { chapterAt, scrollOf, settle, withoutMotion } from "../core/journey.ts";
+import { chapterAt, scrollOf, settle, type Stay, travel, withoutMotion } from "../core/journey.ts";
 
-/** Share of the remaining way that is still left after one second. */
-const LAG = 0.0015;
 const REST_AFTER = 180;
 
 export type Scroll = {
@@ -14,11 +12,11 @@ export type Scroll = {
 
 /**
  * Follows the scroll position with a little inertia and reports the current chapter whenever it changes.
- * `measure` returns the scroll position of every moment, in order.
+ * `measure` returns where every moment stands on the page, in order.
  */
-export const followScroll = (measure: () => number[], show: (chapter: number) => void): Scroll => {
+export const followScroll = (measure: () => Stay[], show: (chapter: number) => void): Scroll => {
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
-  let tops = measure();
+  let stays = measure();
   let shown = 0;
   let before: number | undefined;
   let held = false;
@@ -28,13 +26,13 @@ export const followScroll = (measure: () => number[], show: (chapter: number) =>
   let resting: ReturnType<typeof setTimeout> | undefined;
 
   const target = (): number => {
-    const chapter = chapterAt(tops, scrollY);
+    const chapter = chapterAt(stays, scrollY);
     return calm.matches ? withoutMotion(chapter) : chapter;
   };
   const step = (now: number): void => {
     const goal = target();
     const seconds = Math.min(0.05, (now - (before ?? now - 16)) / 1000);
-    shown = calm.matches || Math.abs(goal - shown) < 0.0005 ? goal : goal + (shown - goal) * LAG ** seconds;
+    shown = calm.matches ? goal : travel(shown, goal, seconds);
     show(shown);
     before = shown === goal ? undefined : now;
     if (before !== undefined) requestAnimationFrame(step);
@@ -45,11 +43,11 @@ export const followScroll = (measure: () => number[], show: (chapter: number) =>
     requestAnimationFrame(step);
   };
   const go = (chapter: number): void =>
-    scrollTo({ top: scrollOf(tops, chapter), behavior: calm.matches ? "auto" : "smooth" });
+    scrollTo({ top: scrollOf(stays, chapter), behavior: calm.matches ? "auto" : "smooth" });
   const restSoon = (): void => {
     clearTimeout(resting);
     resting = setTimeout(() => {
-      const chapter = held ? null : settle(chapterAt(tops, scrollY), direction);
+      const chapter = held ? null : settle(chapterAt(stays, scrollY), direction);
       if (chapter !== null) go(chapter);
     }, REST_AFTER);
   };
@@ -62,10 +60,10 @@ export const followScroll = (measure: () => number[], show: (chapter: number) =>
   }, { passive: true });
   // Pictures and fonts change the height of the page after it was measured.
   new ResizeObserver(() => {
-    const chapter = chapterAt(tops, scrollY);
-    tops = measure();
+    const chapter = chapterAt(stays, scrollY);
+    stays = measure();
     // A turned phone gets a new layout; the visitor stays where they were reading.
-    if (innerWidth !== width) scrollTo({ top: scrollOf(tops, chapter), behavior: "instant" });
+    if (innerWidth !== width) scrollTo({ top: scrollOf(stays, chapter), behavior: "instant" });
     width = innerWidth;
     wake();
   }).observe(document.body);

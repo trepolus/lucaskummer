@@ -1,18 +1,27 @@
 import { describe, expect, test } from "vitest";
-import { chapterAt, daylight, journeyAt, presence, scrollOf, settle, withoutMotion } from "../../src/core/journey.ts";
+import { chapterAt, daylight, journeyAt, presence, scrollOf, settle, travel, withoutMotion } from "../../src/core/journey.ts";
 
-const tops = [0, 800, 1600, 4200, 5000, 6400];
+const tops = [
+  { from: 0, to: 0 }, { from: 800, to: 1300 }, { from: 2100, to: 2100 },
+  { from: 4700, to: 4700 }, { from: 5500, to: 5500 }, { from: 6900, to: 6900 },
+];
 
 describe("scroll position becomes a chapter, and back", () => {
   test.each([
     ["at the start", 0, 0],
     ["halfway to the second moment", 400, 0.5],
     ["exactly on a moment", 800, 1],
-    ["inside the tall CV", 2900, 2.5],
-    ["at the end", 6400, 5],
+    ["halfway from the second to the third", 1700, 1.5],
+    ["inside the tall CV", 3400, 2.5],
+    ["at the end", 6900, 5],
   ])("%s", (_, scroll, chapter) => {
     expect(chapterAt(tops, scroll)).toBeCloseTo(chapter);
     expect(scrollOf(tops, chapter)).toBeCloseTo(scroll);
+  });
+
+  test("a moment that lasts stands still", () => {
+    expect(chapterAt(tops, 1000)).toBe(1);
+    expect(chapterAt(tops, 1300)).toBe(1);
   });
 
   test("overscrolling stays on the page", () => {
@@ -60,7 +69,31 @@ describe("page never rests between two shapes", () => {
 
 test("words are there for their moments and gone in between", () => {
   expect(presence(1, "kummer")).toBe(1);
+  expect(presence(1.15, "kummer")).toBeGreaterThan(0.8);
   expect(presence(1.5, "kummer")).toBe(0);
   expect(presence(2.5, "bed", "printed")).toBe(1);
   expect(presence(3.5, "bed", "printed")).toBe(0);
+});
+
+describe("scene follows the visitor at its own pace", () => {
+  const seconds = (from: number, to: number): number => {
+    let shown = from;
+    let frames = 0;
+    while (shown !== to && frames < 6000) {
+      const before = shown;
+      shown = travel(shown, to, 1 / 60);
+      expect(Math.sign(shown - before)).toBe(Math.sign(to - from));
+      frames++;
+    }
+    return frames / 60;
+  };
+
+  test("turn from LUCAS to KUMMER takes long enough to be seen, in both directions", () => {
+    expect(seconds(0, 1)).toBeGreaterThan(2.2);
+    expect(seconds(0, 1)).toBeLessThan(5);
+    expect(seconds(1, 0)).toBeGreaterThan(2.2);
+  });
+
+  test("long jumps do not make anyone wait", () => expect(seconds(0, 4)).toBeLessThan(6));
+  test("nothing moves at the goal", () => expect(travel(2, 2, 1 / 60)).toBe(2));
 });

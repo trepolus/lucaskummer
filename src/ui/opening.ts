@@ -22,10 +22,24 @@ export const open = (total: number, readout: HTMLElement, show: (change: Partial
     show({ training });
     if (training.iteration < ITERATIONS) return true;
     root.classList.remove("training");
-    invite(accepted, show);
+    showWake(accepted, show);
+    addEventListener("pointermove", accept, { once: true, signal: accepted.signal });
+    setTimeout(() => invite(accepted, show), 3200);
     return false;
   });
 };
+
+/** The cursor wake runs through the name once by itself, so that visitors know they can do the same. */
+const showWake = (accepted: AbortController, show: (change: Partial<Scene>) => void): void =>
+  frames((seconds) => {
+    const share = (seconds - 0.5) / 2.4;
+    if (accepted.signal.aborted || share > 1) {
+      show({ cursor: { x: 0, y: 0, push: 0 } });
+      return false;
+    }
+    if (share > 0) show({ cursor: { x: -1 + share * 2, y: 0.32 + Math.sin(share * 9) * 0.22, push: Math.sin(share * Math.PI) * 0.8 } });
+    return true;
+  });
 
 const invite = (accepted: AbortController, show: (change: Partial<Scene>) => void): void => {
   let sway = 0;

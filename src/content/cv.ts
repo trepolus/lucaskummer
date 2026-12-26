@@ -92,7 +92,7 @@ export const SKILLS = [
   { name: "Backend", list: "Kotlin, Java, Spring Boot, TypeScript, Python" },
   { name: "Infrastructure", list: "Kubernetes, Docker, AWS, GCP, CI/CD, Grafana" },
   { name: "Habits", list: "Tests first, pairing, small steps" },
-  { name: "Languages", list: "German, English, French" },
+  { name: "Languages", list: "German (native), English (C1), French (B2), Japanese (just started)" },
 ] as const;
 
 /** Years as written on a CV. */
