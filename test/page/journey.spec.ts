@@ -27,7 +27,7 @@ test.describe("with the scene", () => {
     await page.getByRole("link", { name: "Kummer builds systems" }).focus();
     await page.keyboard.press("Enter");
     await expect.poll(() => daylight(page), { timeout: 12_000 }).toBe(1);
-    await page.getByRole("link", { name: /See my CV/ }).click();
+    await page.getByRole("link", { name: "Keep scrolling to print my CV" }).click();
     await expect(page.getByRole("heading", { name: "One layer is one month" })).toBeInViewport();
     await expect(page.locator("#cv")).toHaveCSS("opacity", "1");
   });
@@ -102,6 +102,29 @@ test.describe("with the scene", () => {
     await cue.click();
     await expect.poll(() => daylight(page), { timeout: 12_000 }).toBe(1);
     await expect(page.locator("#lucas")).toHaveCSS("opacity", "0");
+  });
+
+  test("says at KUMMER that there is more, and stays while nothing seems to move", async ({ page }) => {
+    await page.getByRole("link", { name: "Kummer builds systems" }).click();
+    const cue = page.getByRole("link", { name: "Keep scrolling to print my CV" });
+    await expect(page.locator("#kummer")).toHaveCSS("opacity", "1");
+    await expect(cue).toBeInViewport({ ratio: 1 });
+    const size = page.viewportSize()!;
+    for (const viewport of [size, { width: 1240, height: 700 }, { width: 1024, height: 620 }, { width: 360, height: 640 }]) {
+      await page.setViewportSize(viewport);
+      const hint = (await cue.boundingBox())!;
+      for (const words of await page.locator("#kummer").locator("h2, p:not(.ways), .ways a:not(.cue)").filter({ visible: true }).all()) {
+        const { x, y, width, height } = (await words.boundingBox())!;
+        expect(hint.x >= x + width || hint.x + hint.width <= x || hint.y >= y + height || hint.y + hint.height <= y).toBe(true);
+      }
+    }
+    await page.setViewportSize(size);
+    await page.getByRole("link", { name: "Kummer builds systems" }).click();
+    await expect.poll(() => page.evaluate(() => scrollY - document.querySelector<HTMLElement>("#kummer")!.offsetTop)).toBeCloseTo(0, -1);
+    await page.evaluate(() => scrollBy({ top: innerHeight / 2, behavior: "instant" }));
+    await expect(cue).toBeInViewport({ ratio: 1 });
+    await cue.click();
+    await expect(page.locator("#cv")).toHaveCSS("opacity", "1");
   });
 
   test("whole CV stands beside the print, and a click prints up to a station", async ({ page }) => {

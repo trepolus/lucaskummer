@@ -68,6 +68,15 @@ button[aria-pressed="true"] { background: var(--chalk); border-color: var(--chal
   animation: fall 1.8s ease-in-out infinite;
 }
 @keyframes fall { from { background-position: 0 -70%, 0 0; } to { background-position: 0 170%, 0 0; } }
+/* The hint at KUMMER is part of the words and takes the place of the link to the CV; in wide windows it stands alone on the left. */
+#kummer .cue { position: static; grid-auto-flow: column; justify-content: start; align-items: center; font-size: 1.25em; }
+#kummer .cue::after { width: 4px; height: 26px; }
+.scene #kummer .ways a[href="#cv"]:not(.cue) { display: none; }
+@media (min-width: 1240px) and (orientation: landscape) {
+  #kummer .cue { position: fixed; right: auto; left: var(--edge); grid-auto-flow: row; font-size: 1.3em; }
+  #kummer .cue::after { height: 72px; }
+  .scene #kummer .ways a[href="#cv"]:not(.cue) { display: inline; }
+}
 .cue, #readout { transition: opacity 0.5s; }
 .training .cue { opacity: 0; }
 #readout { position: fixed; right: var(--edge); bottom: 44px; margin: 0; text-align: right; white-space: pre-line; font-variant-numeric: tabular-nums; opacity: 0; pointer-events: none; }
