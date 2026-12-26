@@ -4,18 +4,23 @@ import { clamp, mix, smooth, smoothWithRest } from "./maths.ts";
 export type Journey = {
   /** 0 reads LUCAS, 1 reads KUMMER. */
   readonly turn: number;
-  /** 0 the strokes form letters, 1 they lie on the print bed as the first layer. */
+  /** 0 the splats form letters, 1 they lie on the print bed as the first layer. */
   readonly landing: number;
-  /** How many layers of the CV are printed; fractions are a layer in progress. */
-  readonly layers: number;
+  /** How much of the CV is printed, 0 to 1. */
+  readonly printed: number;
+  /** 0 the splats lie on the bed, 1 they form the rabbit warren. */
+  readonly lift: number;
+  /** How far the visitor has walked through the works, 0 to 1. */
+  readonly stroll: number;
 };
 
-/** The first three chapters are LUCAS, KUMMER and the empty bed; every later one prints up to its stop. */
-export const CHAPTERS_BEFORE_PRINT = 3;
+/** Moments of the page, in order. The scroll position moves between them. */
+export const MOMENTS = ["lucas", "kummer", "bed", "printed", "works", "end"] as const;
+export type Moment = (typeof MOMENTS)[number];
 
 /**
- * Turns a scroll position into chapters: 0 is the first chapter, 1.5 is halfway from the second to the third.
- * `tops` are the scroll positions at which each chapter is in place, in ascending order.
+ * Turns a scroll position into chapters: 0 is the first moment, 1.5 is halfway from the second to the third.
+ * `tops` are the scroll positions at which each moment is in place, in ascending order.
  */
 export const chapterAt = (tops: readonly number[], scroll: number): number => {
   const next = tops.findIndex((top) => top > scroll);
@@ -25,31 +30,48 @@ export const chapterAt = (tops: readonly number[], scroll: number): number => {
   return next - 1 + (scroll - from) / (tops[next]! - from);
 };
 
-/** `stops` holds the number of finished layers for every chapter after the bed. */
-export const journeyAt = (chapter: number, stops: readonly number[]): Journey => {
-  const printed = Math.max(0, chapter - (CHAPTERS_BEFORE_PRINT - 1));
-  const step = Math.floor(printed);
-  const before = step === 0 ? 0 : (stops[step - 1] ?? stops.at(-1) ?? 0);
-  const after = stops[step] ?? stops.at(-1) ?? 0;
-  return {
-    turn: smoothWithRest(chapter),
-    landing: smoothWithRest(chapter - 1),
-    layers: mix(before, after, printed - step),
-  };
+/** The scroll position of a chapter; the way back from `chapterAt`. */
+export const scrollOf = (tops: readonly number[], chapter: number): number => {
+  const from = clamp(Math.floor(chapter), 0, tops.length - 1);
+  const to = Math.min(from + 1, tops.length - 1);
+  return mix(tops[from]!, tops[to]!, chapter - from);
 };
 
-/** Dawn comes late and quickly, so the colours glow against the night for most of the turn. */
-export const daylight = (turn: number): number => smooth((turn - 0.55) / 0.25);
+/** The share of the way from one moment to the next that is behind the visitor. */
+const since = (chapter: number, moment: Moment): number => clamp(chapter - MOMENTS.indexOf(moment), 0, 1);
+
+export const journeyAt = (chapter: number): Journey => ({
+  turn: smoothWithRest(since(chapter, "lucas")),
+  landing: smoothWithRest(since(chapter, "kummer")),
+  printed: since(chapter, "bed"),
+  lift: smoothWithRest(since(chapter, "printed")),
+  stroll: since(chapter, "works"),
+});
+
+/** Dawn comes late and quickly, so the colours glow against the night for most of the turn. Night returns for the works. */
+export const daylight = ({ turn, lift }: Journey): number => smooth((turn - 0.55) / 0.25) * (1 - smooth((lift - 0.1) / 0.45));
+
+/** How visible the words of a moment are: fully from `from` to `to`, gone half a chapter away. */
+export const presence = (chapter: number, from: Moment, to: Moment = from): number => {
+  const before = MOMENTS.indexOf(from) - chapter;
+  const after = chapter - MOMENTS.indexOf(to);
+  return clamp(1.15 - Math.max(before, after, 0) * 3, 0, 1);
+};
+
+/** Between two shapes the splats show nothing that could be read. */
+const shapeless = (chapter: number): boolean => {
+  const between = chapter < MOMENTS.indexOf("bed") || (chapter > MOMENTS.indexOf("printed") && chapter < MOMENTS.indexOf("works"));
+  return between && Math.abs(chapter - Math.round(chapter)) > 0.01;
+};
 
 /**
- * Halfway through the turn nothing can be read, so the page never rests there.
- * Returns the chapter to move on to, or null where resting is fine.
+ * The page never rests between two shapes. Returns the chapter to move on to, or null where resting is fine.
+ * It goes on in the direction of the visitor, so that a single press of an arrow key is enough to get ahead.
  */
-export const settle = (chapter: number): number | null => {
-  const nearest = Math.round(chapter);
-  const between = Math.abs(chapter - nearest) > 0.01;
-  return between && chapter < CHAPTERS_BEFORE_PRINT - 1 ? nearest : null;
+export const settle = (chapter: number, direction: "forward" | "back"): number | null => {
+  if (!shapeless(chapter)) return null;
+  return direction === "forward" ? Math.ceil(chapter) : Math.floor(chapter);
 };
 
-/** Without motion the scene jumps from chapter to chapter instead of travelling. */
-export const withoutMotion = (chapter: number, chapters: number): number => clamp(Math.round(chapter), 0, chapters - 1);
+/** Without motion the scene jumps from shape to shape instead of travelling. The print still follows the scroll. */
+export const withoutMotion = (chapter: number): number => (shapeless(chapter) ? Math.round(chapter) : chapter);

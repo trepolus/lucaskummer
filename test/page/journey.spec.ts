@@ -19,7 +19,7 @@ test.describe("with the scene", () => {
     await page.reload();
     await expect(page.locator("html")).toHaveClass(/scene/);
     expect(await daylight(page)).toBe(0);
-    await expect(page.getByRole("link", { name: "Lucas makes things" })).toHaveAttribute("aria-current");
+    await expect(page.getByRole("link", { name: "Lucas makes things" })).toHaveAttribute("aria-current", "location");
     expect(errors).toEqual([]);
   });
 
@@ -29,6 +29,50 @@ test.describe("with the scene", () => {
     await expect.poll(() => daylight(page)).toBe(1);
     await page.getByRole("link", { name: /See my CV/ }).click();
     await expect(page.getByRole("heading", { name: "One layer is one month" })).toBeInViewport();
+    await expect(page.locator("#cv")).toHaveCSS("opacity", "1");
+  });
+
+  test("a single press of an arrow key is enough to turn the name, and back", async ({ page }) => {
+    await page.keyboard.press("ArrowDown");
+    await expect.poll(() => daylight(page)).toBe(1);
+    await expect.poll(() => page.evaluate(() => scrollY / innerHeight)).toBeCloseTo(1, 2);
+    await page.keyboard.press("ArrowUp");
+    await expect.poll(() => daylight(page)).toBe(0);
+  });
+
+  test("Tab reaches the CV and the works, and brings them into view", async ({ page }) => {
+    for (const name of ["voize", "See MousePods"]) {
+      const link = page.getByRole("main").getByRole("link", { name });
+      for (let i = 0; i < 25 && !(await link.evaluate((element) => element === document.activeElement)); i++) await page.keyboard.press("Tab");
+      await expect(link).toBeFocused();
+      await expect(link).toBeInViewport();
+      await expect.poll(() => link.evaluate((element) => getComputedStyle(element.closest("section")!).opacity)).toBe("1");
+    }
+  });
+
+  test("address with a place opens there", async ({ page }) => {
+    await page.goto("about:blank");
+    await page.goto("/#works");
+    await expect(page.getByRole("heading", { name: "Rabbit warren" })).toBeInViewport();
+  });
+
+  test("CV fits into low windows", async ({ page }) => {
+    for (const [width, height] of [[1280, 600], [1024, 700], [844, 390], [1440, 820]] as const) {
+      await page.setViewportSize({ width, height });
+      const overflow = await page.locator(".panel").evaluate((panel) => {
+        const [first, last] = [panel.firstElementChild!, panel.querySelector("li:last-child")!];
+        const top = panel.getBoundingClientRect().top;
+        return { above: first.getBoundingClientRect().top - top, below: panel.clientHeight - (last.getBoundingClientRect().bottom - top) };
+      });
+      expect(overflow.above, `${width} x ${height}`).toBeGreaterThan(40);
+      expect(overflow.below, `${width} x ${height}`).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  test("X-ray ends with the name", async ({ page }) => {
+    await page.getByRole("button", { name: "X-ray the paint" }).click();
+    await page.keyboard.press("End");
+    await expect(page.locator("html")).not.toHaveClass(/xray/);
   });
 
   test("never rests halfway through the turn", async ({ page }) => {
@@ -47,8 +91,7 @@ test.describe("with the scene", () => {
   });
 
   test("prints the last layer in the current month", async ({ page }) => {
-    await page.locator("#more").scrollIntoViewIfNeeded();
-    await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
+    await page.evaluate(() => scrollTo({ top: document.querySelector<HTMLElement>("#works")!.offsetTop, behavior: "instant" }));
     const month = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric" }).format(new Date());
     await expect(page.locator("#layer span")).toHaveText(month);
   });
@@ -59,6 +102,33 @@ test.describe("with the scene", () => {
     await cue.click();
     await expect.poll(() => daylight(page)).toBe(1);
     await expect(page.locator("#lucas")).toHaveCSS("opacity", "0");
+  });
+
+  test("whole CV stands beside the print, and a click prints up to a station", async ({ page }) => {
+    await page.locator("nav").getByRole("link", { name: "CV" }).click();
+    const places = ["voize", "Thoughtworks", "INSA Lyon", "IBM", "TechTalk", "TU Wien"];
+    for (const place of places) await expect(page.locator("#cv").getByRole("link", { name: place })).toBeInViewport({ ratio: 1 });
+    await page.locator("#cv").getByRole("link", { name: "IBM" }).click();
+    await expect(page.locator("#layer")).toHaveText("Layer 24, September 2016");
+    await expect(page.locator("[data-station=ibm]")).toHaveClass(/current/);
+    await expect(page.locator("[data-station=voize]")).toHaveCSS("--done", "0.000");
+  });
+
+  test("X-ray shows the figures behind the paint and goes away again", async ({ page }) => {
+    await expect(page.locator("html")).not.toHaveClass(/training/);
+    const button = page.getByRole("button", { name: "X-ray the paint" });
+    await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#readout")).toContainText(/sorted back to front in [\d.]+ ms/);
+    await button.click();
+    await expect(page.locator("html")).not.toHaveClass(/xray/);
+  });
+
+  test("night returns for the works", async ({ page }) => {
+    await page.locator("nav").getByRole("link", { name: "Works" }).click();
+    await expect(page.getByRole("heading", { name: "Rabbit warren" })).toBeInViewport();
+    await expect.poll(() => daylight(page)).toBe(0);
+    await expect(page.locator("#cv")).toHaveCSS("opacity", "0");
   });
 
   test("nothing is wider than the screen", async ({ page }) => {
@@ -72,7 +142,8 @@ test.describe("without script", () => {
   test("whole CV can be read", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1, name: "Lucas Kummer" })).toBeVisible();
-    for (const text of ["MousePods", "131,072 Gaussian splats", "TU Wien", "Thoughtworks", "voize"]) await expect(page.locator("main")).toContainText(text);
+    for (const text of ["MousePods", "TU Wien", "Thoughtworks", "voize"]) await expect(page.locator("main")).toContainText(text);
+    await expect(page.getByText("Gaussian splats")).toBeHidden();
   });
 });
 

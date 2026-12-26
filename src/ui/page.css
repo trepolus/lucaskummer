@@ -2,7 +2,7 @@
 @import "@fontsource-variable/overpass";
 
 :root {
-  --night: #120b2e;
+  --night: #0d0824;
   --dawn: #ff8a4c;
   --day: #eceff3;
   --ink: #14161c;
@@ -10,78 +10,144 @@
   /* 0 is night, 1 is day; set by the script. */
   --daylight: 0;
   --edge: clamp(18px, 3.6vw, 56px);
+  --display: "Overpass Variable", sans-serif;
 }
 
 * { box-sizing: border-box; }
 /* Night turns to day through a sunrise; mixed directly the two would meet in grey. */
 html {
   --sunrise: color-mix(in oklab, var(--dawn) clamp(0%, var(--daylight) * 200%, 100%), var(--night));
-  background: color-mix(in oklab, var(--day) clamp(0%, (var(--daylight) * 2 - 1) * 100%, 100%), var(--sunrise));
+  --ground: color-mix(in oklab, var(--day) clamp(0%, (var(--daylight) * 2 - 1) * 100%, 100%), var(--sunrise));
+  background: var(--ground);
 }
-body { margin: 0; color: var(--chalk); font: 500 19px/1.42 "Familjen Grotesk Variable", sans-serif; }
+body { margin: 0; color: var(--chalk); font: 500 18px/1.45 "Familjen Grotesk Variable", sans-serif; }
 .day body { color: var(--ink); }
 a { color: inherit; text-decoration-thickness: 1.5px; text-underline-offset: 0.25em; }
 :focus-visible { outline: 3px solid currentColor; outline-offset: 5px; }
-h2, p, ul { margin: 0; }
-h2 { font-size: clamp(24px, 2.3vw, 34px); font-weight: 650; line-height: 1.14; letter-spacing: -0.015em; text-wrap: balance; }
+h2, h3, p, ol, dl, dd { margin: 0; }
+h2 { font-size: clamp(25px, 2.4vw, 36px); font-weight: 650; line-height: 1.13; letter-spacing: -0.015em; text-wrap: balance; }
+p { text-wrap: pretty; }
 
 #stage { position: fixed; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
 #stage.dragging { cursor: grabbing; }
 
-header { position: fixed; z-index: 1; inset: 0 0 auto; padding: 22px var(--edge); }
-nav { display: flex; justify-content: space-between; }
+header { position: fixed; z-index: 2; inset: 0 0 auto; padding: 18px var(--edge) 26px; }
+/* Words that scroll away dissolve before they reach the menu. */
+.works header { background: linear-gradient(var(--ground) 65%, transparent); }
+nav { display: flex; gap: clamp(14px, 2.2vw, 34px); }
 nav a { padding: 10px 0; font-weight: 650; text-decoration-color: transparent; }
-nav a[aria-current] { text-decoration-color: currentColor; }
+nav a:hover, nav a[aria-current="location"] { text-decoration-color: currentColor; }
+.elsewhere { display: flex; gap: inherit; }
+nav .elsewhere { margin-left: auto; }
 
 main { position: relative; pointer-events: none; }
-.chapter { min-height: 100svh; display: flex; align-items: flex-end; padding: 96px var(--edge) 48px; }
-.words { max-width: 34rem; pointer-events: auto; display: grid; gap: 14px; }
-#lucas { position: relative; }
-#lucas .words { max-width: 46rem; }
-.made-of { font-size: 0.86em; max-width: 34rem; }
+.words, .panel, .cue { pointer-events: auto; }
+.away :is(.words, .panel, .cue) { pointer-events: none; }
+section { padding: 96px var(--edge) 44px; }
+.words { display: grid; gap: 14px; }
+
+#lucas, #kummer { position: relative; min-height: 100svh; display: flex; align-items: flex-end; }
+#lucas .words { max-width: 38rem; }
 #kummer { justify-content: flex-end; }
-#lucas ul { display: flex; flex-wrap: wrap; gap: 10px 40px; padding: 0; list-style: none; }
-#lucas li strong { display: block; }
+#kummer .words { max-width: 44rem; }
 
-.print { min-height: 110svh; align-items: center; padding-left: 60%; }
-.print h2 { font: 800 clamp(38px, 4.4vw, 66px) / 1 "Overpass Variable", sans-serif; letter-spacing: -0.03em; }
+button { font: inherit; font-weight: 650; color: inherit; background: none; border: 2px solid currentColor; border-radius: 99px; padding: 7px 18px; cursor: pointer; }
+button[aria-pressed="true"] { background: var(--chalk); border-color: var(--chalk); color: var(--night); }
 
-.cue {
-  position: absolute; right: var(--edge); bottom: 48px; pointer-events: auto;
-  display: grid; justify-items: center; gap: 12px; font-size: 1.1em; font-weight: 650; text-decoration: none;
-}
+.cue { position: absolute; right: var(--edge); bottom: 44px; display: grid; justify-items: center; gap: 12px; font-size: 1.1em; font-weight: 650; text-decoration: none; }
 .cue::after {
   content: ""; width: 3px; height: 56px; border-radius: 2px;
   background: linear-gradient(currentColor, currentColor) 0 0 / 100% 40% no-repeat, color-mix(in srgb, currentColor 28%, transparent);
   animation: fall 1.8s ease-in-out infinite;
 }
 @keyframes fall { from { background-position: 0 -70%, 0 0; } to { background-position: 0 170%, 0 0; } }
-@media (prefers-reduced-motion: reduce) { .cue::after { animation: none; } }
+.cue, #readout { transition: opacity 0.5s; }
+.training .cue { opacity: 0; }
+#readout { position: fixed; right: var(--edge); bottom: 44px; margin: 0; text-align: right; white-space: pre-line; font-variant-numeric: tabular-nums; opacity: 0; pointer-events: none; }
+:is(.training, .xray) #readout { opacity: 1; }
+.xray .cue { opacity: 0; }
 
-#layer { position: fixed; margin: 0; left: 60%; bottom: 40px; font-variant-numeric: tabular-nums; pointer-events: none; }
-#layer b { display: block; font: 800 44px/1.05 "Overpass Variable", sans-serif; letter-spacing: -0.03em; }
+/* The CV stands still beside the print while its layers grow; the section is tall to give them room. */
+#cv { padding: 0; height: 420svh; }
+.panel { position: sticky; top: 0; height: 100svh; margin-left: 46%; padding: 84px var(--edge) 28px 0; display: flex; flex-direction: column; justify-content: center; gap: clamp(10px, 2svh, 24px); }
+.panel ol { list-style: none; padding: 0; display: grid; gap: clamp(3px, 1.1svh, 12px); }
+.panel li { --station: currentColor; display: grid; grid-template-columns: 1fr auto; column-gap: 18px; padding-left: 26px; position: relative; }
+/* A piece of filament per station: hollow until it is printed. */
+.panel li::before { content: ""; position: absolute; left: 0; top: 5px; bottom: 5px; width: 10px; border-radius: 5px; border: 2px solid var(--station); background: linear-gradient(var(--station), var(--station)) bottom / 100% calc(var(--done, 1) * 100%) no-repeat; }
+.panel h3 { font: 800 clamp(20px, 1.8vw, 26px) / 1.15 var(--display); letter-spacing: -0.02em; }
+.panel h3 a { text-decoration-color: transparent; }
+.panel h3 a:hover { text-decoration-color: currentColor; }
+.panel .role { grid-row: 2; font-weight: 650; }
+.panel .years { font-variant-numeric: tabular-nums; grid-column: 2; grid-row: 1; }
+.panel .about { grid-column: 1 / -1; max-width: 34rem; }
+.panel dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 28px; padding-left: 26px; font-size: 0.89em; }
+.panel dt { font-weight: 650; }
+
+.title { display: flex; justify-content: space-between; align-items: baseline; }
+#layer { font-variant-numeric: tabular-nums; }
+#layer b { font-weight: 650; }
+
+#works { padding-block: 0 20svh; }
+#works .words { margin-left: 54%; gap: 0; }
+#works h2 { padding-top: 16svh; }
+#works article { min-height: 62svh; display: grid; align-content: center; gap: 14px; }
+#works #mousepods, #works #hifi-remote { min-height: 96svh; }
+#works h3 { font: 800 clamp(34px, 4vw, 60px) / 1 var(--display); letter-spacing: -0.035em; }
+#works p { max-width: 32rem; }
+#works img { max-width: 100%; height: auto; max-height: 56svh; width: auto; border-radius: 10px; justify-self: start; }
+#contact .elsewhere { gap: 26px; font-size: 1.35em; font-weight: 650; }
 
 /* With the scene, the words on the canvas are the headline. */
 .scene h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* Without it (no script, no WebGL), the page is a plain, quiet document. */
-html:not(.scene) { background: var(--day); }
+html:not(.scene) { --ground: var(--day); }
 html:not(.scene) body { color: var(--ink); }
-html:not(.scene) :is(#stage, #layer, .cue) { display: none; }
+html:not(.scene) :is(#stage, #layer, #readout, .cue, #xray, .scene-only) { display: none; }
 html:not(.scene) header { position: static; }
-html:not(.scene) h1 { margin: 0; font: 800 clamp(56px, 13vw, 200px) / 0.9 "Overpass Variable", sans-serif; letter-spacing: -0.04em; }
-html:not(.scene) .chapter { min-height: 0; padding: 32px var(--edge); justify-content: flex-start; }
+html:not(.scene) h1 { margin: 0; font: 800 clamp(56px, 13vw, 200px) / 0.9 var(--display); letter-spacing: -0.04em; }
+html:not(.scene) :is(section, #works article, #works #mousepods, #works #hifi-remote) { min-height: 0; height: auto; padding: 24px var(--edge); }
+html:not(.scene) :is(.panel, #works .words) { position: static; height: auto; margin: 0; padding: 0; }
+html:not(.scene) :is(#kummer) { justify-content: flex-start; }
 
-@media (max-width: 800px) {
-  body { font-size: 17px; }
-  header { padding-top: 10px; }
-  .chapter { padding-bottom: 32px; }
-  .print { min-height: 100svh; align-items: flex-end; padding-left: var(--edge); }
-  #lucas { flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 22px; }
-  #lucas ul { flex-direction: column; }
+@media (max-width: 800px), (orientation: portrait) {
+  body { font-size: 16.5px; }
+  header { padding-top: 8px; }
+  nav { gap: 24px; }
+  nav a span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  nav .elsewhere { display: none; }
+  section { padding-bottom: 28px; }
+  #lucas { flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 18px; }
   .cue { position: static; order: -1; }
-  .cue::after { height: 34px; }
-  #lucas li strong { display: inline; }
-  #layer { top: 58px; right: var(--edge); bottom: auto; left: auto; text-align: right; }
-  #layer b { font-size: 30px; }
+  .cue::after { height: 30px; }
+  #readout { top: 58px; bottom: auto; }
+  .panel { margin: 0; padding: 0 var(--edge) 20px; justify-content: flex-end; gap: 12px; }
+  .panel h2 { font-size: 20px; }
+  .panel h3 { font-size: 18px; }
+  .panel :is(.role, .about) { display: none; }
+  .panel li.current :is(.role, .about) { display: block; }
+  .panel dl { display: none; }
+  #works .words { margin: 0; }
+  #works h2 { padding-top: 58svh; }
+  #works article, #works #mousepods, #works #hifi-remote { min-height: 0; padding-block: 24px; }
+  /* The warren stays behind; the words need a ground to stand on. */
+  #works article { background: var(--night); }
+  #works #warren { background: linear-gradient(transparent, var(--night) 90px); }
 }
+/* Low windows: only the station in print is told in full. */
+@media (max-height: 820px) {
+  .panel :is(.role, .about) { display: none; }
+  .panel li.current :is(.role, .about) { display: block; }
+  .panel { padding-top: 70px; }
+}
+@media (max-height: 640px) {
+  .panel { gap: 8px; padding-bottom: 14px; font-size: 15px; }
+  .panel h3 { font-size: 17px; }
+  .panel li.current .about, .panel dl { display: none; }
+}
+@media (max-height: 440px) {
+  .panel { padding-top: 54px; }
+  .panel li.current .role { display: none; }
+  .panel ol { gap: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .cue::after { animation: none; } .cue, #readout { transition: none; } }

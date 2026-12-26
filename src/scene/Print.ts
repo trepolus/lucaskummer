@@ -1,24 +1,23 @@
 import * as THREE from "three";
-import type { Filament } from "../content/cv.ts";
-import { LAYER } from "../core/framing.ts";
-import { wallRadius } from "../core/print.ts";
-import { BRIM } from "./strokeData.ts";
+import { PRINT_HEIGHT } from "../core/framing.ts";
+import { type Layer, wallRadius } from "../core/print.ts";
+import { BRIM } from "./splatData.ts";
 
 const SEGMENTS = 180;
 /** Points across the round outer face of one line of filament. */
 const PROFILE = 5;
 const BULGE = 0.02;
 const INDICES_PER_SEGMENT = (PROFILE - 1) * 6;
-/** The first layer is made of strokes; the walls stand on it. */
+/** The first layer is made of splats; the walls stand on it. */
 const BASE = 0.012;
 
-const wallGeometry = (layers: readonly Filament[]): THREE.BufferGeometry => {
+const wallGeometry = (layers: readonly Layer[], thickness: number): THREE.BufferGeometry => {
   const positions: number[] = [];
   const normals: number[] = [];
   const colours: number[] = [];
   const indices: number[] = [];
-  for (const [layer, filament] of layers.entries()) {
-    const colour = new THREE.Color(filament.colour);
+  for (const [layer, { filament, ring }] of layers.entries()) {
+    const colour = new THREE.Color(ring ?? filament.colour);
     const start = positions.length / 3;
     for (let segment = 0; segment <= SEGMENTS; segment++) {
       const angle = (segment / SEGMENTS) * Math.PI * 2;
@@ -27,7 +26,7 @@ const wallGeometry = (layers: readonly Filament[]): THREE.BufferGeometry => {
       for (let point = 0; point < PROFILE; point++) {
         const tilt = (point / (PROFILE - 1) - 0.5) * Math.PI;
         const radius = wall + (Math.cos(tilt) - 1) * BULGE;
-        positions.push(Math.cos(angle) * radius, BASE + (layer + 0.5 + Math.sin(tilt) / 2) * LAYER, Math.sin(angle) * radius);
+        positions.push(Math.cos(angle) * radius, BASE + (layer + 0.5 + Math.sin(tilt) / 2) * thickness, Math.sin(angle) * radius);
         normals.push(Math.cos(angle) * Math.cos(tilt), Math.sin(tilt), Math.sin(angle) * Math.cos(tilt));
         colours.push(colour.r * shade, colour.g * shade, colour.b * shade);
       }
@@ -67,15 +66,17 @@ const nozzle = (): THREE.Group => {
 /** The CV as a 3D print: bed, walls and the nozzle that draws them. */
 export class Print {
   readonly group = new THREE.Group();
-  readonly #layers: readonly Filament[];
+  readonly #layers: readonly Layer[];
+  readonly #thickness: number;
   readonly #walls: THREE.Mesh;
   readonly #nozzle = nozzle();
   readonly #bed: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
 
-  constructor(layers: readonly Filament[]) {
+  constructor(layers: readonly Layer[]) {
     this.#layers = layers;
+    this.#thickness = PRINT_HEIGHT / layers.length;
     const wallMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, side: THREE.DoubleSide });
-    this.#walls = new THREE.Mesh(wallGeometry(layers), wallMaterial);
+    this.#walls = new THREE.Mesh(wallGeometry(layers, this.#thickness), wallMaterial);
     this.#walls.castShadow = true;
     this.#walls.receiveShadow = true;
     this.#bed = new THREE.Mesh(
@@ -87,8 +88,11 @@ export class Print {
     this.group.add(this.#bed, this.#walls, this.#nozzle);
   }
 
-  update(landing: number, layers: number): void {
-    this.group.visible = landing > 0;
+  /** `printed` is the finished share of the print; `lift` takes it away to make room for the warren. */
+  update(landing: number, printed: number, lift: number): void {
+    const layers = printed * this.#layers.length;
+    this.group.visible = landing > 0 && lift < 1;
+    this.group.position.y = -lift * 7;
     this.#bed.material.opacity = landing ** 3;
     this.#bed.material.depthWrite = landing > 0.99;
 
@@ -98,7 +102,7 @@ export class Print {
     const layer = Math.min(Math.floor(layers), this.#layers.length - 1);
     const angle = (layers - Math.floor(layers)) * Math.PI * 2;
     const radius = wallRadius(this.#layers, layer, angle);
-    const descent = (1 - landing) * 5;
-    this.#nozzle.position.set(Math.cos(angle) * radius, BASE + (layer + 1) * LAYER + descent, Math.sin(angle) * radius);
+    const descent = (1 - landing) * 5 + lift * 14;
+    this.#nozzle.position.set(Math.cos(angle) * radius, BASE + (layer + 1) * this.#thickness + descent, Math.sin(angle) * radius);
   }
 }
