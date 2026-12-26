@@ -1,20 +1,24 @@
-import { sortStrokes, type View } from "./strokeSort.ts";
+import { type Places, sortSplats, type View } from "./splatSort.ts";
 
 export type SortRequest =
-  | { readonly kind: "strokes"; readonly home: Float32Array; readonly bed: Float32Array }
+  | { readonly kind: "places"; readonly places: Places }
   | { readonly kind: "view"; readonly view: View };
 
-let strokes: { home: Float32Array; bed: Float32Array } | undefined;
+export type Sorted = { readonly order: Float32Array; readonly milliseconds: number };
+
+let places: Places | undefined;
 
 self.addEventListener("message", ({ data }: MessageEvent<SortRequest>) => {
   switch (data.kind) {
-    case "strokes":
-      strokes = data;
+    case "places":
+      places = data.places;
       return;
     case "view": {
-      if (!strokes) return;
-      const order = sortStrokes(strokes.home, strokes.bed, data.view);
-      self.postMessage(order, { transfer: [order.buffer] });
+      if (!places) return;
+      const start = performance.now();
+      const order = sortSplats(places, data.view);
+      const sorted: Sorted = { order, milliseconds: performance.now() - start };
+      self.postMessage(sorted, { transfer: [order.buffer] });
     }
   }
 });

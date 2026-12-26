@@ -1,82 +1,126 @@
 import * as THREE from "three";
-import { ERAS } from "../content/cv.ts";
-import { SPLATS } from "../content/splats.ts";
 import { bodyStretch, distanceFor, framingAt } from "../core/framing.ts";
-import type { Journey } from "../core/journey.ts";
-import { filamentPerLayer } from "../core/print.ts";
+import { type Journey, journeyAt } from "../core/journey.ts";
+import type { Layer } from "../core/print.ts";
 import { seededRandom } from "../core/random.ts";
+import { trained, type Training } from "../core/training.ts";
 import { Print } from "./Print.ts";
-import { Strokes } from "./Strokes.ts";
-import { paintStrokes } from "./strokeData.ts";
+import { letterSplats, warrenShape } from "./splatData.ts";
+import { Splats } from "./Splats.ts";
 import { wordMask } from "./wordMask.ts";
 
 const LETTERS = '720 300px "Overpass Variable"';
-/** Strokes are soft anyway, so more pixels only cost time. */
-const MAX_PIXEL_RATIO = 1.5;
+/** Sharper than this cannot be told apart, and in motion not even that. */
+const STILL_RATIO = 2;
+const MOVING_RATIO = 1.4;
+const STILL_AFTER = 220;
 
-/** The whole picture behind the page. Draws only when something changed. */
+/** Everything that can change in the picture. */
+export type Scene = {
+  readonly journey: Journey;
+  /** Degrees by which the name leans out of its place. */
+  readonly sway: number;
+  readonly training: Training;
+  /** 0 shows paint, 1 shows the splats it is made of. */
+  readonly xray: number;
+  readonly cursor: { readonly x: number; readonly y: number; readonly push: number };
+};
+
+/** The whole picture behind the page. Draws only when something changed, and at most once per frame. */
 export class Stage {
   readonly #renderer: THREE.WebGLRenderer;
-  readonly #scene = new THREE.Scene();
+  readonly #world = new THREE.Scene();
   readonly #camera = new THREE.PerspectiveCamera();
-  readonly #strokes: Strokes;
+  readonly #splats: Splats;
   readonly #print: Print;
-  #journey: Journey = { turn: 0, landing: 0, layers: 0 };
-  #sway = 0;
+  #scene: Scene;
+  #waiting = false;
+  #ratio = 0;
+  #still: ReturnType<typeof setTimeout> | undefined;
 
   /** Resolves when the letters can be drawn. Rejects where there is no WebGL. */
-  static async create(canvas: HTMLCanvasElement, stops: readonly number[]): Promise<Stage> {
+  static async create(canvas: HTMLCanvasElement, layers: readonly Layer[], splats: number): Promise<Stage> {
     await document.fonts.load(LETTERS, "LUCASKUMMER");
-    return new Stage(canvas, stops);
+    return new Stage(canvas, layers, splats);
   }
 
-  private constructor(canvas: HTMLCanvasElement, stops: readonly number[]) {
-    this.#renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+  private constructor(canvas: HTMLCanvasElement, layers: readonly Layer[], splats: number) {
+    // Smoothing edges multiplies the work for every splat, and on a fine screen nobody sees it.
+    this.#renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: devicePixelRatio < 2, powerPreference: "high-performance" });
     this.#renderer.shadowMap.enabled = true;
-    const data = paintStrokes(wordMask("LUCAS", LETTERS), wordMask("KUMMER", LETTERS), SPLATS, seededRandom(3));
-    this.#strokes = new Strokes(data, { axis: [0, 0, 1], landing: 0, stretch: 1 }, () => this.#draw());
-    this.#print = new Print(filamentPerLayer(ERAS.map((era) => era.filament), stops));
-    this.#scene.add(this.#strokes.mesh, this.#print.group, ...lights());
+    const data = letterSplats(wordMask("LUCAS", LETTERS), wordMask("KUMMER", LETTERS), splats, seededRandom(3));
+    this.#splats = new Splats(data, { axis: [0, 0, 1], landing: 0, lift: 0, stretch: 1 }, () => this.show({}));
+    this.#print = new Print(layers);
+    this.#world.add(this.#splats.mesh, this.#print.group, ...lights());
+    this.#scene = { journey: journeyAt(0), sway: 0, training: trained(splats), xray: 0, cursor: { x: 0, y: 0, push: 0 } };
     this.resize();
   }
 
+  /** What an X-ray of the picture tells: how many splats there are and how long sorting them takes. */
+  get facts(): { readonly splats: number; readonly sortTime: number } {
+    return { splats: this.#splats.count, sortTime: this.#splats.sortTime };
+  }
+
+  async loadWarren(url: string): Promise<void> {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`warren: ${response.status}`);
+    this.#splats.setWarren(warrenShape(await response.arrayBuffer(), this.#splats.count, seededRandom(5)));
+    this.show({});
+  }
+
   resize(): void {
-    this.#renderer.setPixelRatio(Math.min(MAX_PIXEL_RATIO, devicePixelRatio));
+    this.#ratio = 0;
+    this.show({});
+  }
+
+  /** Draws coarser while the picture moves and sharpens it when it comes to rest. */
+  #sharpen(limit: number): void {
+    const ratio = Math.min(limit, devicePixelRatio);
+    if (ratio === this.#ratio) return;
+    this.#ratio = ratio;
+    this.#renderer.setPixelRatio(ratio);
     this.#renderer.setSize(innerWidth, innerHeight, false);
-    this.show(this.#journey);
   }
 
-  /** Turns the picture a few degrees away from where the journey puts it. */
-  sway(degrees: number): void {
-    this.#sway = degrees;
-    this.show(this.#journey);
+  show(change: Partial<Scene>): void {
+    this.#scene = { ...this.#scene, ...change };
+    if (this.#waiting) return;
+    this.#waiting = true;
+    requestAnimationFrame(() => {
+      this.#waiting = false;
+      this.#sharpen(MOVING_RATIO);
+      this.#arrange();
+      this.#draw();
+      clearTimeout(this.#still);
+      this.#still = setTimeout(() => {
+        this.#sharpen(STILL_RATIO);
+        this.#arrange();
+        this.#draw();
+      }, STILL_AFTER);
+    });
   }
 
-  show(journey: Journey): void {
-    this.#journey = journey;
+  #arrange(): void {
+    const { journey, sway, training, xray, cursor } = this.#scene;
+    const { turn, landing, printed, lift } = journey;
     const aspect = innerWidth / innerHeight;
-    this.#aim(aspect);
-    const { x, y, z } = this.#camera.position.clone().sub(this.#target(aspect)).normalize();
-    const view = { axis: [x, y, z], landing: journey.landing, stretch: bodyStretch(aspect) } as const;
-    this.#strokes.update(view, journey.turn, this.#renderer.domElement.height);
-    this.#print.update(journey.landing, journey.layers);
-    this.#draw();
+    const { x, y, z } = this.#aim(aspect, sway);
+    const view = { axis: [x, y, z], landing, lift, stretch: bodyStretch(aspect) } as const;
+    this.#splats.update(view, { turn, training, xray, cursor, pixels: this.#renderer.domElement.height });
+    this.#print.update(landing, printed, lift);
   }
 
-  #target(aspect: number): THREE.Vector3 {
-    return new THREE.Vector3(0, framingAt(this.#journey, aspect).targetY, 0);
-  }
-
-  #aim(aspect: number): void {
-    const framing = framingAt(this.#journey, aspect);
+  /** Points the camera and returns the direction from the target to it. */
+  #aim(aspect: number, sway: number): THREE.Vector3 {
+    const framing = framingAt(this.#scene.journey, aspect);
     const distance = distanceFor(framing);
-    const target = this.#target(aspect);
+    const target = new THREE.Vector3(0, framing.targetY, 0);
     const direction = new THREE.Vector3().setFromSphericalCoords(
-      distance,
+      1,
       THREE.MathUtils.degToRad(90 - framing.elevation),
-      THREE.MathUtils.degToRad(framing.azimuth + this.#sway),
+      THREE.MathUtils.degToRad(framing.azimuth + sway),
     );
-    this.#camera.position.copy(target).add(direction);
+    this.#camera.position.copy(target).addScaledVector(direction, distance);
     this.#camera.lookAt(target);
     this.#camera.fov = framing.lens;
     this.#camera.aspect = aspect;
@@ -85,10 +129,11 @@ export class Stage {
     const { x, y } = framing.shift;
     this.#camera.setViewOffset(innerWidth, innerHeight, -x * innerWidth, y * innerHeight, innerWidth, innerHeight);
     this.#camera.updateMatrixWorld();
+    return direction;
   }
 
   #draw(): void {
-    this.#renderer.render(this.#scene, this.#camera);
+    this.#renderer.render(this.#world, this.#camera);
   }
 }
 

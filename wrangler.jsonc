@@ -2,8 +2,8 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "lucaskummer",
   "compatibility_date": "2026-12-03",
-  // A preview address until lucaskummer.com itself is switched over; public/_headers keeps it out of search engines.
-  "workers_dev": true,
+  "workers_dev": false,
   "preview_urls": false,
+  "routes": [{ "pattern": "lucaskummer.com", "custom_domain": true }],
   "assets": { "directory": "./dist", "not_found_handling": "none" }
 }

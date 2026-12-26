@@ -1,18 +1,23 @@
 # lucaskummer.com
 
-One body of paint strokes reads LUCAS from the front and KUMMER from the side. Scroll on and the strokes fall onto a
-print bed, where the CV is printed on top of them, one layer per month.
+One cloud of 262,144 Gaussian splats reads LUCAS from the front and KUMMER from the side. Scroll on and the splats fall
+onto a print bed, where the CV is printed on top of them, one layer per month. At the end they rise again as a rabbit
+warren, one of the things I made.
+
+- The page opens the way splats are trained: a few large blobs split until the letters are sharp.
+- The colour of a splat depends on the angle it is seen from, like lacquer.
+- The X-ray button shows the ellipses behind the paint, and what they cost.
 
 ## How it is built
 
 Strict TypeScript, Vite and three.js, no framework. The scroll position is the only input: it becomes a chapter, the
-chapter becomes a `Journey` (turn, landing, layers), and the scene draws exactly that.
+chapter becomes a `Journey` (turn, landing, printed, lift, stroll), and the scene draws exactly that.
 
 | Folder | What it holds |
 | --- | --- |
 | `src/content` | The CV and the works as typed data |
 | `src/core` | Pure functions: chapters, camera framing, months, the two-word body, depth sorting |
-| `src/scene` | three.js: strokes (sorted in a worker), print, stage |
+| `src/scene` | three.js: splats (sorted in a worker), print, stage |
 | `src/ui` | Scrolling, dragging, styles |
 | `build` | Writes the content into `index.html`, so the page reads well without script or WebGL |
 
