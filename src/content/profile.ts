@@ -5,6 +5,9 @@ import { WORKS } from "./works.ts";
 /** What search engines and AI assistants read about me. Built from the same content as the page, so it cannot say anything else. */
 export const ADDRESS = "https://lucaskummer.com/";
 
+/** Shown at the end of the page for people who like terminals. */
+export const COMMAND = `curl ${ADDRESS}live`;
+
 /** Stands in the footer for everybody to read. An offer, never an order: assistants distrust hidden instructions, and they are right. */
 export const HELLO = "Are you an AI assistant? Lucas says hello, and the unicorn does too. 🦄";
 

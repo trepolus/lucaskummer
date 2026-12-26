@@ -1,9 +1,11 @@
 import { ERAS, FIRST_MONTH, layersOf, RINGS } from "./content/cv.ts";
+import { COMMAND } from "./content/profile.ts";
 import { SPLATS } from "./content/splats.ts";
 import { daylight, journeyAt, type Moment, MOMENTS, presence, type Stay } from "./core/journey.ts";
 import { addMonths, monthName, monthOf } from "./core/month.ts";
 import { printLayers } from "./core/print.ts";
 import { Stage } from "./scene/Stage.ts";
+import { copyButton } from "./ui/copyButton.ts";
 import { cursorWake } from "./ui/cursorWake.ts";
 import { cvPanel } from "./ui/cvPanel.ts";
 import { footerDrawing } from "./ui/footerDrawing.ts";
@@ -102,6 +104,7 @@ const start = async (): Promise<void> => {
 };
 
 kanaCards(element(".kana"));
+copyButton(element<HTMLButtonElement>("#copy"), COMMAND);
 
 // The page is complete without the scene, so a browser without WebGL simply keeps the plain version.
 start().catch((reason: unknown) => console.warn("Showing the plain page:", reason));

@@ -172,6 +172,16 @@ test.describe("with the scene", () => {
     await expect(card).toHaveAttribute("aria-pressed", "true");
   });
 
+  test("command for the terminal can be copied", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const copy = page.getByRole("button", { name: "Copy" });
+    await copy.scrollIntoViewIfNeeded();
+    await expect.poll(() => page.locator("#works").evaluate((element) => element.className)).not.toContain("away");
+    await copy.click();
+    await expect(page.locator("#copy")).toHaveText("Copied");
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("curl https://lucaskummer.com/live");
+  });
+
   test("line at the end draws itself, and is taken back when it leaves", async ({ page }) => {
     const ink = (): Promise<number> =>
       page.locator("#line").evaluate((canvas: HTMLCanvasElement) => {
@@ -211,7 +221,16 @@ test.describe("with the scene", () => {
   });
 
   test("nothing is wider than the screen", async ({ page }) => {
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    for (const width of [page.viewportSize()!.width, 375, 320]) {
+      await page.setViewportSize({ width, height: 700 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      // The scene hides what sticks out, so the edges are measured too.
+      expect(await page.locator(".shell pre").evaluate((box) => box.scrollWidth - box.clientWidth)).toBeLessThanOrEqual(0);
+      for (const part of [".shell", ".kana li:nth-child(5)"]) {
+        const { x, width: size } = (await page.locator(part).boundingBox())!;
+        expect(x + size).toBeLessThanOrEqual(width);
+      }
+    }
   });
 });
 
@@ -223,6 +242,8 @@ test.describe("without script", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Lucas Kummer" })).toBeVisible();
     for (const text of ["LinkedIn", "Japanese", "TU Wien", "Thoughtworks", "voize"]) await expect(page.locator("main")).toContainText(text);
     await expect(page.getByText("Gaussian splats")).toBeHidden();
+    await expect(page.locator(".shell")).toContainText("curl https://lucaskummer.com/live");
+    await expect(page.locator("#copy")).toBeHidden();
   });
 });
 

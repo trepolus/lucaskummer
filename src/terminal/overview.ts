@@ -1,6 +1,6 @@
 import { SKILLS, stations, years } from "../content/cv.ts";
 import { LINKS } from "../content/links.ts";
-import { ADDRESS } from "../content/profile.ts";
+import { ADDRESS, COMMAND } from "../content/profile.ts";
 import { WORKS } from "../content/works.ts";
 import { frame, GATHER, paint, RESET, SECONDS } from "./film.ts";
 
@@ -37,4 +37,4 @@ export const facts = (): string =>
 
 /** What `curl` shows. It stands still, because scripts and assistants use curl too and would wait for a film. */
 export const overview = (): string =>
-  `\n${frame(GATHER)}\n${frame(SECONDS)}${facts()}\n  ${FAINT}It also moves:  curl ${ADDRESS}live${RESET}\n  ${FAINT}As plain text:  curl ${ADDRESS}llms.txt${RESET}\n\n`;
+  `\n${frame(GATHER)}\n${frame(SECONDS)}${facts()}\n  ${FAINT}It also moves:  ${COMMAND}${RESET}\n  ${FAINT}As plain text:  curl ${ADDRESS}llms.txt${RESET}\n\n`;

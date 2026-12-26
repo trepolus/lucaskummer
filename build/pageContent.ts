@@ -2,7 +2,7 @@ import type { Plugin } from "vite";
 import { type Era, type Ring, SKILLS, stations, years } from "../src/content/cv.ts";
 import { KANA, type Kana } from "../src/content/kana.ts";
 import { LINKS, type Link } from "../src/content/links.ts";
-import { HELLO, llmsTxt, structuredData } from "../src/content/profile.ts";
+import { COMMAND, HELLO, llmsTxt, structuredData } from "../src/content/profile.ts";
 import { SPLATS } from "../src/content/splats.ts";
 import { WORKS, type Work } from "../src/content/works.ts";
 
@@ -42,6 +42,7 @@ const PARTS: Record<string, string> = {
   works: WORKS.map(work).join(""),
   kana: KANA.map(card).join(""),
   hello: escape(HELLO),
+  command: escape(COMMAND),
   profile: `<script type="application/ld+json">${JSON.stringify(structuredData()).replaceAll("<", "\\u003c")}</script>`,
 };
 
